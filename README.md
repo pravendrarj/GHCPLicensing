@@ -24,6 +24,7 @@ Your Personal Access Token needs these permissions:
 - `manage_billing:copilot` — assign/remove Copilot seats
 - `read:enterprise` — list enterprise members
 - `read:org` — read organization membership
+- 'copilot' as well
 
 ## Setup
 
