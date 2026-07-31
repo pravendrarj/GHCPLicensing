@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Members - Copilot License Manager</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; min-height: 100vh; padding: 1.5rem; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.5rem; }
+        h1 { font-size: 1.3rem; color: #f0f6fc; }
+        .enterprise-badge { background: #30363d; padding: 0.3rem 0.7rem; border-radius: 20px; font-size: 0.8rem; color: #8b949e; }
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; text-decoration: none; }
+        .btn-green { background: #238636; color: #fff; }
+        .btn-green:hover { background: #2ea043; }
+        .btn-red { background: #da3633; color: #fff; }
+        .btn-red:hover { background: #b62324; }
+        .btn-outline { background: transparent; border: 1px solid #30363d; color: #c9d1d9; }
+        .btn-outline:hover { border-color: #8b949e; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .toolbar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+        .search-box { padding: 0.5rem 0.8rem; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; font-size: 0.9rem; min-width: 250px; }
+        .search-box:focus { outline: none; border-color: #58a6ff; }
+        .filter-group { display: flex; gap: 0.3rem; }
+        .filter-btn { padding: 0.4rem 0.7rem; background: #21262d; border: 1px solid #30363d; border-radius: 6px; color: #8b949e; font-size: 0.8rem; cursor: pointer; }
+        .filter-btn.active { background: #388bfd26; border-color: #58a6ff; color: #58a6ff; }
+        .stats { display: flex; gap: 1.5rem; margin-bottom: 1rem; font-size: 0.85rem; color: #8b949e; }
+        .stats span { display: flex; align-items: center; gap: 0.3rem; }
+        .stats .dot { width: 8px; height: 8px; border-radius: 50%; }
+        .dot-green { background: #3fb950; }
+        .dot-gray { background: #8b949e; }
+        .table-wrapper { background: #161b22; border: 1px solid #30363d; border-radius: 8px; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.7rem 1rem; text-align: left; border-bottom: 1px solid #21262d; }
+        th { background: #161b22; font-size: 0.8rem; color: #8b949e; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #1c2128; }
+        .avatar { width: 28px; height: 28px; border-radius: 50%; vertical-align: middle; margin-right: 0.5rem; }
+        .username { color: #58a6ff; font-weight: 500; }
+        .badge { padding: 0.2rem 0.5rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+        .badge-assigned { background: #23863626; color: #3fb950; }
+        .badge-none { background: #30363d; color: #8b949e; }
+        .checkbox { width: 16px; height: 16px; cursor: pointer; accent-color: #58a6ff; }
+        .loading { text-align: center; padding: 3rem; color: #8b949e; }
+        .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #30363d; border-top-color: #58a6ff; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 0.5rem; vertical-align: middle; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 0.8rem 1.2rem; border-radius: 8px; font-size: 0.9rem; font-weight: 500; z-index: 1000; animation: slideUp 0.3s; max-width: 400px; }
+        .toast-success { background: #238636; color: #fff; }
+        .toast-error { background: #da3633; color: #fff; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .select-all-row { background: #1c2128; }
+        .actions-bar { display: flex; gap: 0.5rem; align-items: center; }
+        .selected-count { font-size: 0.85rem; color: #58a6ff; font-weight: 500; margin-right: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>Enterprise Members</h1>
+            <span class="enterprise-badge">{{ enterprise }}</span>
+        </div>
+        <div>
+            <a href="/logout" class="btn btn-outline">Disconnect</a>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <input type="text" class="search-box" id="search" placeholder="Filter members..." oninput="filterMembers()">
+        <div class="filter-group">
+            <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All</button>
+            <button class="filter-btn" data-filter="assigned" onclick="setFilter('assigned')">Licensed</button>
+            <button class="filter-btn" data-filter="unassigned" onclick="setFilter('unassigned')">Unlicensed</button>
+        </div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="actions-bar" id="actions-bar" style="margin-bottom: 1rem; display: none;">
+        <span class="selected-count" id="selected-count">0 selected</span>
+        <button class="btn btn-green" id="btn-assign" onclick="bulkAssign()">Assign License</button>
+        <button class="btn btn-red" id="btn-remove" onclick="bulkRemove()">Remove License</button>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:40px"><input type="checkbox" class="checkbox" id="select-all" onchange="toggleSelectAll()"></th>
+                    <th>Member</th>
+                    <th>Copilot License</th>
+                </tr>
+            </thead>
+            <tbody id="members-body">
+                <tr><td colspan="3" class="loading"><span class="spinner"></span> Loading members...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        let allMembers = [];
+        let assignedSet = new Set();
+        let currentFilter = 'all';
+
+        async function loadData() {
+            try {
+                const [membersResp, seatsResp] = await Promise.all([
+                    fetch('/api/members'),
+                    fetch('/api/copilot/seats')
+                ]);
+
+                if (!membersResp.ok) {
+                    const err = await membersResp.json();
+                    showToast(err.error || 'Failed to load members', 'error');
+                    document.getElementById('members-body').innerHTML = '<tr><td colspan="3" class="loading">Failed to load members.</td></tr>';
+                    return;
+                }
+
+                const membersData = await membersResp.json();
+                allMembers = membersData.members;
+
+                if (seatsResp.ok) {
+                    const seatsData = await seatsResp.json();
+                    assignedSet = new Set(seatsData.assigned_logins || []);
+                }
+
+                renderMembers();
+                updateStats();
+            } catch (e) {
+                showToast('Network error: ' + e.message, 'error');
+            }
+        }
+
+        function getFilteredMembers() {
+            const query = document.getElementById('search').value.toLowerCase();
+            return allMembers.filter(m => {
+                const matchesSearch = m.login.toLowerCase().includes(query);
+                if (!matchesSearch) return false;
+                if (currentFilter === 'assigned') return assignedSet.has(m.login);
+                if (currentFilter === 'unassigned') return !assignedSet.has(m.login);
+                return true;
+            });
+        }
+
+        function renderMembers() {
+            const filtered = getFilteredMembers();
+            const tbody = document.getElementById('members-body');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="loading">No members found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(m => {
+                const isAssigned = assignedSet.has(m.login);
+                return `<tr>
+                    <td><input type="checkbox" class="checkbox member-cb" data-login="${m.login}" onchange="updateSelection()"></td>
+                    <td>
+                        <img src="${m.avatar_url}" class="avatar" alt="">
+                        <span class="username">${m.login}</span>
+                    </td>
+                    <td>
+                        ${isAssigned
+                            ? '<span class="badge badge-assigned">Licensed</span>'
+                            : '<span class="badge badge-none">No License</span>'}
+                    </td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('select-all').checked = false;
+            updateSelection();
+        }
+
+        function updateStats() {
+            const total = allMembers.length;
+            const assigned = allMembers.filter(m => assignedSet.has(m.login)).length;
+            document.getElementById('stats').innerHTML = `
+                <span><span class="dot dot-green"></span> ${assigned} licensed</span>
+                <span><span class="dot dot-gray"></span> ${total - assigned} unlicensed</span>
+                <span>Total: ${total}</span>
+            `;
+        }
+
+        function filterMembers() {
+            renderMembers();
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === filter);
+            });
+            renderMembers();
+        }
+
+        function toggleSelectAll() {
+            const checked = document.getElementById('select-all').checked;
+            document.querySelectorAll('.member-cb').forEach(cb => cb.checked = checked);
+            updateSelection();
+        }
+
+        function updateSelection() {
+            const selected = getSelectedLogins();
+            const bar = document.getElementById('actions-bar');
+            const count = document.getElementById('selected-count');
+
+            if (selected.length > 0) {
+                bar.style.display = 'flex';
+                count.textContent = `${selected.length} selected`;
+            } else {
+                bar.style.display = 'none';
+            }
+        }
+
+        function getSelectedLogins() {
+            return Array.from(document.querySelectorAll('.member-cb:checked')).map(cb => cb.dataset.login);
+        }
+
+        async function bulkAssign() {
+            const logins = getSelectedLogins();
+            if (logins.length === 0) return;
+
+            if (!confirm(`Assign Copilot Business license to ${logins.length} user(s)?`)) return;
+
+            document.getElementById('btn-assign').disabled = true;
+            try {
+                const resp = await fetch('/api/copilot/assign', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ usernames: logins })
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    logins.forEach(l => assignedSet.add(l));
+                    renderMembers();
+                    updateStats();
+                    showToast(data.message, 'success');
+                } else {
+                    showToast(data.error || 'Assignment failed', 'error');
+                }
+            } catch (e) {
+                showToast('Network error: ' + e.message, 'error');
+            }
+            document.getElementById('btn-assign').disabled = false;
+        }
+
+        async function bulkRemove() {
+            const logins = getSelectedLogins();
+            if (logins.length === 0) return;
+
+            if (!confirm(`Remove Copilot Business license from ${logins.length} user(s)?`)) return;
+
+            document.getElementById('btn-remove').disabled = true;
+            try {
+                const resp = await fetch('/api/copilot/remove', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ usernames: logins })
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    logins.forEach(l => assignedSet.delete(l));
+                    renderMembers();
+                    updateStats();
+                    showToast(data.message, 'success');
+                } else {
+                    showToast(data.error || 'Removal failed', 'error');
+                }
+            } catch (e) {
+                showToast('Network error: ' + e.message, 'error');
+            }
+            document.getElementById('btn-remove').disabled = false;
+        }
+
+        function showToast(message, type) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        loadData();
+    </script>
+</body>
+</html>
