@@ -30,6 +30,7 @@
         {% endif %}
 
         <form method="POST" action="/connect">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="enterprise">Enterprise Slug</label>
             <input type="text" id="enterprise" name="enterprise" placeholder="my-enterprise" required autocomplete="off">
 

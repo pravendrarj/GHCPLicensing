@@ -99,6 +99,7 @@
     <div id="toast-container"></div>
 
     <script>
+        const CSRF_TOKEN = "{{ csrf_token() }}";
         let allMembers = [];
         let assignedSet = new Set();
         let currentFilter = 'all';
@@ -227,7 +228,7 @@
             try {
                 const resp = await fetch('/api/copilot/assign', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
                     body: JSON.stringify({ usernames: logins })
                 });
                 const data = await resp.json();
@@ -255,7 +256,7 @@
             try {
                 const resp = await fetch('/api/copilot/remove', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
                     body: JSON.stringify({ usernames: logins })
                 });
                 const data = await resp.json();
