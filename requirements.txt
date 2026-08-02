@@ -1,5 +1,7 @@
 flask==3.1.1
 requests==2.32.3
 python-dotenv==1.1.0
-
---> Changes may be required for PY version upgrade
+flask-wtf==1.2.2
+flask-limiter==3.8.0
+flask-talisman==1.1.0
+flask-session==0.8.0
