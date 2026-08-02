@@ -2,6 +2,94 @@
 
 A simple, secure web app to manage GitHub Copilot Business license assignments for a GitHub Enterprise.
 
+## Architecture Overview
+
+```mermaid
+graph TB
+    subgraph Browser
+        UI[Web UI<br/>login.html / members.html]
+    end
+
+    subgraph Flask App
+        FW[Flask Server<br/>localhost:5000]
+        MW[Security Middleware<br/>CSRF · Rate Limit · CSP · Talisman]
+        API[API Routes<br/>/api/members · /api/copilot/*]
+        SESS[(Server-Side Session<br/>PAT stored in memory)]
+    end
+
+    subgraph GitHub
+        GQL[GraphQL API<br/>Enterprise Members]
+        REST[REST API<br/>Copilot Billing]
+    end
+
+    UI -->|HTTPS| FW
+    FW --> MW
+    MW --> API
+    API --> SESS
+    API -->|PAT Auth| GQL
+    API -->|PAT Auth| REST
+```
+
+## User Flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant App as Flask App
+    participant GH as GitHub API
+
+    U->>App: GET / (login page)
+    App-->>U: Render login form + CSRF token
+
+    U->>App: POST /connect (PAT + enterprise slug)
+    App->>GH: Validate PAT (GraphQL)
+    GH-->>App: Enterprise info
+    App-->>U: 302 → /members
+
+    U->>App: GET /members
+    App-->>U: Members page (HTML shell)
+
+    Note over U,App: JavaScript fetches data
+
+    U->>App: GET /api/members
+    App->>GH: GraphQL (paginated members)
+    GH-->>App: Member list
+    App-->>U: JSON members
+
+    U->>App: GET /api/copilot/seats
+    App->>GH: REST (billing/seats)
+    GH-->>App: Seat assignments
+    App-->>U: JSON seats
+
+    U->>App: POST /api/copilot/assign
+    App->>GH: PUT (add seats)
+    GH-->>App: 200 OK
+    App-->>U: Success
+
+    U->>App: POST /api/copilot/remove
+    App->>GH: DELETE (remove seats)
+    GH-->>App: 200 OK
+    App-->>U: Success
+```
+
+## Security Layers
+
+```mermaid
+graph LR
+    REQ[Incoming Request] --> RL[Rate Limiter<br/>200/hr global<br/>10/min on /connect]
+    RL --> CSRF[CSRF Validation<br/>Token required on POST]
+    CSRF --> IV[Input Validation<br/>Regex + bounds check]
+    IV --> AUTH[Session Auth<br/>login_required decorator]
+    AUTH --> CSP[Response + CSP Headers<br/>Talisman]
+    CSP --> CLIENT[Client]
+
+    style RL fill:#fee,stroke:#c33
+    style CSRF fill:#fef,stroke:#93c
+    style IV fill:#eff,stroke:#39c
+    style AUTH fill:#efe,stroke:#3c3
+    style CSP fill:#ffe,stroke:#c93
+```
+
 ## Features
 
 - Authenticate with a GitHub PAT and Enterprise slug
@@ -9,6 +97,19 @@ A simple, secure web app to manage GitHub Copilot Business license assignments f
 - Assign/remove Copilot Business licenses individually or in bulk
 - Filter members by license status
 - Search members by username
+
+## API Routes
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/` | Login page |
+| POST | `/connect` | Authenticate with PAT + slug |
+| GET | `/members` | Members dashboard |
+| GET | `/api/members` | Fetch enterprise members (JSON) |
+| GET | `/api/copilot/seats` | Fetch Copilot seat assignments (JSON) |
+| POST | `/api/copilot/assign` | Assign Copilot licenses |
+| POST | `/api/copilot/remove` | Remove Copilot licenses |
+| GET | `/logout` | Clear session and logout |
 
 ## Security
 
